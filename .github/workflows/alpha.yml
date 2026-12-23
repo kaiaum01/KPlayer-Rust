@@ -28,3 +28,30 @@ jobs:
         run: bash tools/sdl.sh
       - name: Check SDL bridge
         run: cc -std=c11 -Wall -Werror -I/opt/kp-sdl/include -fsyntax-only rust/src/platform/sdl.c
+      - name: Rust
+        run: |
+          curl -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup.sh
+          sh /tmp/rustup.sh -y --profile minimal --default-toolchain 1.88.0 --component rustfmt
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build and test
+        env:
+          LD_LIBRARY_PATH: /opt/kp-sdl/lib
+        run: |
+          cd rust
+          cargo fmt
+          cargo test
+          cargo build --release
+          ldd target/release/kplayer-rust
+          cd ..
+          bash tools/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Alpha1-R36S
+          path: |
+            out/*.zip
+            out/*.sha256
+            out/*.png
+            rust/Cargo.lock
+            rust/src
+            rust/build.rs
+          if-no-files-found: error
