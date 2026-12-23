@@ -10,6 +10,7 @@ for dir in /opt/system/Tools/PortMaster /opt/tools/PortMaster /storage/.config/P
         controlfolder="$dir"
         set +e
         source "$controlfolder/control.txt"
+        if [[ -n "${CFW_NAME:-}" && -f "$controlfolder/mod_${CFW_NAME}.txt" ]]; then source "$controlfolder/mod_${CFW_NAME}.txt"; fi
         if declare -F get_controls >/dev/null; then get_controls; fi
         set -e
         break
@@ -17,6 +18,7 @@ for dir in /opt/system/Tools/PortMaster /opt/tools/PortMaster /storage/.config/P
 done
 cd "$base/kplayer-rust"
 if [[ -n "${sdl_controllerconfig:-}" ]]; then export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"; fi
+if [[ -z "${XDG_RUNTIME_DIR:-}" && -d /var/run/0-runtime-dir ]]; then export XDG_RUNTIME_DIR=/var/run/0-runtime-dir; fi
 export LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 chmod +x ./kp-ffmpeg ./kplayer-rust || true
 paths=("$PWD/midias")

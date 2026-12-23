@@ -8,11 +8,12 @@ static SDL_AudioStream *stream;
 static SDL_Gamepad *pad;
 static SDL_Joystick *stick;
 static SDL_JoystickID id;
+static int axis[2];
 
 static void disconnect_pad(void) {
     if (pad) SDL_CloseGamepad(pad);
     if (stick) SDL_CloseJoystick(stick);
-    pad = NULL; stick = NULL; id = 0;
+    pad = NULL; stick = NULL; id = 0; axis[0] = axis[1] = 0;
 }
 
 static void connect_pad(SDL_JoystickID device) {
@@ -88,6 +89,18 @@ int kp_input(void) {
                 case SDL_GAMEPAD_BUTTON_BACK:return 8;
                 case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:return 9;
                 case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:return 10;
+            }
+        }
+        if ((stick && e.type==SDL_EVENT_JOYSTICK_AXIS_MOTION && e.jaxis.which==id) ||
+            (pad && e.type==SDL_EVENT_GAMEPAD_AXIS_MOTION && e.gaxis.which==id)) {
+            int a = pad ? e.gaxis.axis : e.jaxis.axis;
+            int value = pad ? e.gaxis.value : e.jaxis.value;
+            if (a<2) {
+                int dir = value>20000 ? 1 : value<-20000 ? -1 : 0;
+                if (dir != axis[a]) {
+                    axis[a]=dir;
+                    if (dir) return (a==1 ? 1 : 3) + (dir>0);
+                }
             }
         }
         if (stick && e.type==SDL_EVENT_JOYSTICK_HAT_MOTION && e.jhat.which==id) {

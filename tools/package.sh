@@ -4,9 +4,15 @@ app=out/kplayer-rust
 mkdir -p "$app"/{midias,lib,licenses}
 curl -fsSL --retry 3 https://github.com/kaiaum01/KPlayer/releases/download/v3.3.0/KPlayer-v3.3.0-R36S.zip -o /tmp/kp.zip
 echo '164a4c0f3242c4c1c38cd6ca5f786f837048ceb2601f26e69111a73fdd250e3c  /tmp/kp.zip' | sha256sum -c -
-unzip -p /tmp/kp.zip kplayer/kp-ffmpeg > "$app/kp-ffmpeg"
+cp /opt/kp-ffmpeg/ffmpeg "$app/kp-ffmpeg"
+cp /opt/kp-ffmpeg/FFmpeg.txt "$app/licenses/"
+cp tools/ffmpeg.sh "$app/licenses/"
+cp README.md "$app/"
+for bin in "$app/kp-ffmpeg" rust/target/release/kplayer-rust /opt/kp-sdl/lib/libSDL3.so.0; do
+  echo "$bin $(readelf -V "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)"
+done
 unzip -p /tmp/kp.zip kplayer/fonts/Interface.ttf > "$app/Interface.ttf"
-unzip -j -o /tmp/kp.zip 'kplayer/licencas/*OFL*' 'kplayer/licencas/FFmpeg*' -d "$app/licenses"
+unzip -j -o /tmp/kp.zip 'kplayer/licencas/*OFL*' -d "$app/licenses"
 cp /opt/kp-sdl/SDL-LICENSE.txt "$app/licenses/"
 cp -L /opt/kp-sdl/lib/libSDL3.so.0 "$app/lib/"
 cp rust/target/release/kplayer-rust "$app/"
