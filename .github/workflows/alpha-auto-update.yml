@@ -82,8 +82,17 @@ jobs:
       - name: Testar e compilar K Player Rust (sem alterar Cargo.toml)
         env:
           LD_LIBRARY_PATH: /opt/kp-sdl/lib
+          CFLAGS: -fno-stack-protector
         run: |
           set -euo pipefail
+          mkdir -p /tmp/nosp-cc
+          cat > /tmp/nosp-cc/cc <<'SH'
+          #!/bin/sh
+          exec /usr/bin/cc -fno-stack-protector "$@"
+          SH
+          chmod +x /tmp/nosp-cc/cc
+          ln -sf /tmp/nosp-cc/cc /tmp/nosp-cc/gcc
+          export PATH="/tmp/nosp-cc:$PATH"
           rustc --version
           cargo --version
           cd rust
