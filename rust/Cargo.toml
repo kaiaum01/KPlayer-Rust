@@ -1,0 +1,13 @@
+[package]
+name = "kplayer-rust"
+version = "4.0.0-alpha.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+fontdue = { version = "=0.9.3", default-features = false, features = ["std"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
