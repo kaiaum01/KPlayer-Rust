@@ -1,0 +1,28 @@
+name: Alpha 1 ARM64
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alpha:
+    runs-on: ubuntu-24.04-arm
+    container: debian:bullseye
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build tools
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates git curl build-essential cmake ninja-build pkg-config libasound2-dev libpulse-dev libudev-dev libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev libwayland-dev libxkbcommon-dev wayland-protocols libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-x11-dev python3 unzip zip ffmpeg
+      - uses: actions/cache@v4
+        id: sdl
+        with:
+          path: /opt/kp-sdl
+          key: sdl-arm64-bullseye-${{ hashFiles('tools/sdl.sh') }}
+      - name: SDL3
+        if: steps.sdl.outputs.cache-hit != 'true'
+        run: bash tools/sdl.sh
