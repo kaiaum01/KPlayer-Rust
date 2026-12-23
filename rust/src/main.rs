@@ -1,3 +1,5 @@
+mod home;
+use home::{Home,View};
 mod media;
 mod platform;
 mod profile;
@@ -99,6 +101,7 @@ use profile::{Order, Profile};
 use track::Track;
 const PROFILE: &str = "library-v2.json";
 struct App {
+    home:Home,scope:usize,
     files: Vec<PathBuf>,
     profile: Profile,
     locked: bool,
@@ -128,7 +131,7 @@ impl App {
             .and_then(|(file, _)| files.binary_search(file).ok())
             .unwrap_or(0);
         Self {
-            visible: (0..files.len()).collect(),
+            home:Home::new(&files),scope:0,visible: (0..files.len()).collect(),
             files,
             profile,
             locked,
@@ -161,7 +164,7 @@ impl App {
     }
     fn refresh(&mut self) {
         let old = self.selection();
-        self.visible = self.profile.page(&self.files, self.tab);
+        self.visible = self.page();
         self.cursor = self
             .visible
             .iter()
@@ -169,7 +172,7 @@ impl App {
             .unwrap_or(self.cursor.min(self.visible.len().saturating_sub(1)));
     }
     fn mark(&mut self, queue: bool) {
-        if let Some(id) = self.playing.or_else(|| self.selection()) {
+        if let Some(id) = if self.home.view==View::Player {self.playing}else{self.selection()} {
             let added = self.profile.toggle(&self.files[id], queue);
             self.say(match (queue, added) {
                 (true, true) => "Adicionada à fila",
@@ -209,6 +212,49 @@ impl App {
         Some((id, seconds, false))
     }
 }
+impl App{
+    fn page(&self)->Vec<usize>{
+        let mut v=self.profile.page(&self.files,self.tab);
+        if self.tab==0 && self.scope!=0{
+            let ext=if self.scope==1{"mp3"}else{"mp4"};
+            v.retain(|&i|self.files[i].extension().is_some_and(|s|s.eq_ignore_ascii_case(ext)));
+        }
+        v
+    }
+    fn browse(&mut self,tab:usize,scope:usize){
+        self.scope=scope;
+        self.tab=tab;
+        self.visible=self.page();
+        self.cursor=self.profile.resume.as_ref().and_then(|(file,_)|self.visible.iter().position(|&i|&self.files[i]==file)).unwrap_or(0);
+        self.home.view=View::Library;
+    }
+    fn activate(&mut self)->Option<(usize,u64,bool)>{
+        match self.home.focus{
+            0=>self.browse(0,1),
+            1=>self.browse(0,2),
+            2=>self.browse(1,0),
+            3=>self.browse(2,0),
+            4=>self.browse(0,0),
+            5|9 if self.playing.is_some()=>self.home.view=View::Player,
+            5|9=>{
+                if let Some(i)=self.profile.resume.as_ref().and_then(|(file,_)|self.files.binary_search(file).ok()){
+                    self.browse(0,0);self.cursor=i;return self.start(true);
+                }
+                self.browse(0,0);
+            }
+            6=>self.home.view=View::Settings,
+            7=>self.home.view=View::Help,
+            8=>self.home.next(),
+            _=>{}
+        }
+        None
+    }
+    fn invert(&mut self){
+        self.swap=!self.swap;
+        let saved=if self.swap{fs::write("swap-ab",b"1")}else{fs::remove_file("swap-ab")};
+        if saved.is_err(){self.say("Inversão temporária");}
+    }
+}
 fn playback(console: &Console, ui: &mut Screen, files: Vec<PathBuf>) -> Result<(), String> {
     let mut app = App::new(files);
     let mut player: Option<Player> = None;
@@ -245,82 +291,61 @@ fn playback(console: &Console, ui: &mut Screen, files: Vec<PathBuf>) -> Result<(
             dirty = true;
             app.msg.clear();
         }
-        match key {
-            11 => {
-                if let Some(p) = &player {
-                    app.checkpoint(p);
-                }
-                break;
-            }
-            6 if player.is_none() => break,
-            6 => stop = true,
-            8 => {
-                app.swap = !app.swap;
-                let saved = if app.swap {
-                    fs::write("swap-ab", b"1")
-                } else {
-                    fs::remove_file("swap-ab")
-                };
-                if saved.is_err() {
-                    app.say("Inversão temporária");
-                }
-            }
-            12 => app.mark(false),
-            13 if player.is_none() => app.mark(true),
-            13 => {
-                app.say("Edite a fila na biblioteca");
-            }
-            5 | 7 => {
-                if let Some(p) = &mut player {
-                    p.toggle(console)?;
-                    app.checkpoint(p);
-                } else {
-                    open = app.start(key == 7);
-                }
-            }
-            3 | 4 if player.is_none() => {
-                app.tab = movement(app.tab, if key == 3 { -1 } else { 1 }, 3);
-                app.visible = app.profile.page(&app.files, app.tab);
-                app.cursor = 0;
-            }
-            3 | 4 => {
-                let p = player.as_ref().unwrap();
-                let pos = p.offset + p.ms / 1000;
-                open = Some((
-                    app.playing.unwrap(),
-                    if key == 3 {
-                        pos.saturating_sub(10)
-                    } else {
-                        pos.saturating_add(10)
-                    },
-                    p.paused,
-                ));
-            }
-            1 if player.is_some() => {
-                app.order.mix(
-                    &app.original,
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_nanos() as u64,
-                );
-            }
-            2 if player.is_some() => app.order.repeat = (app.order.repeat + 1) % 3,
-            9 | 10 if player.is_some() => {
-                open = app
-                    .order
-                    .step(if key == 9 { -1 } else { 1 }, false)
-                    .map(|i| (i, 0, false))
-            }
-            1 | 2 | 9 | 10 if !app.visible.is_empty() => {
-                app.cursor = match key {
-                    9 => app.cursor.saturating_sub(5),
-                    10 => (app.cursor + 5).min(app.visible.len() - 1),
-                    _ => movement(app.cursor, if key == 1 { -1 } else { 1 }, app.visible.len()),
-                };
-            }
-            _ => {}
+        if app.home.update(){dirty=true;}
+        let view=app.home.view;
+        if key==11 || (view==View::Exit && key==5){
+            if let Some(p)=&player{app.checkpoint(p);}
+            break;
         }
+        match (view,key){
+            (_,6)=> {
+                app.home.view=if view==View::Home {View::Exit}else{View::Home};
+                if view==View::Player{
+                    app.home.focus=9;
+                    if let Some(p)=&player{app.checkpoint(p);}
+                }
+            }
+            (View::Home,1..=4)=>app.home.navigate(key),
+            (View::Home,5)=>open=app.activate(),
+            (View::Home,8)=>app.home.view=View::Settings,
+            (View::Help|View::Exit,8)|(View::Help,5)=>app.home.view=View::Home,
+            (View::Settings,8)=>app.home.view=View::Home,
+            (View::Settings,5)|(View::Library|View::Player,8)=>app.invert(),
+            (View::Settings,3|4)=>{
+                app.home.rotate=!app.home.rotate;
+                app.home.slide_at=Instant::now();
+                let r=if app.home.rotate{fs::remove_file("static-banner")}else{fs::write("static-banner",b"1")};
+                if r.is_err(){app.say("Alteração temporária");}
+            }
+            (View::Player|View::Home,13) if player.is_some()=>{stop=true;app.home.view=View::Home;app.say("Reprodução encerrada");}
+            (View::Library|View::Player,12)=>app.mark(false),
+            (View::Library,13)=>app.mark(true),
+            (View::Player,5)|(_,7) if player.is_some()=>{
+                if let Some(p)=&mut player{p.toggle(console)?;app.checkpoint(p);}
+            }
+            (View::Library,5|7)=>open=app.start(key==7),
+            (View::Library,3|4)=>{
+                app.tab=movement(app.tab,if key==3{-1}else{1},3);
+                app.visible=app.page();app.cursor=0;
+            }
+            (View::Player,3|4)=>{
+                if let Some(p)=&player{
+                    let pos=p.offset+p.ms/1000;
+                    open=Some((app.playing.unwrap(),if key==3{pos.saturating_sub(10)}else{pos.saturating_add(10)},p.paused));
+                }
+            }
+            (View::Player,1)=>{
+                app.order.mix(&app.original,std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos() as u64);
+            }
+            (View::Player,2)=>app.order.repeat=(app.order.repeat+1)%3,
+            (View::Home|View::Player,9|10) if player.is_some()=>open=app.order.step(if key==9{-1}else{1},false).map(|i|(i,0,false)),
+            (View::Library,1|2|9|10) if !app.visible.is_empty()=>{
+                app.cursor=match key{9=>app.cursor.saturating_sub(5),10=>(app.cursor+5).min(app.visible.len()-1),
+                    _=>movement(app.cursor,if key==1{-1}else{1},app.visible.len())};
+            }
+            _=>{}
+        }
+        let show_player=open.is_some() && !(view==View::Home && (key==9||key==10));
         let mut finished = false;
         if !stop && open.is_none() {
             if let Some(p) = &mut player {
@@ -359,8 +384,8 @@ fn playback(console: &Console, ui: &mut Screen, files: Vec<PathBuf>) -> Result<(
             drop(player.take());
             dirty = true;
             if let Some(id) = app.playing.take() {
-                if let Some(i) = app.visible.iter().position(|v| *v == id) {
-                    app.cursor = i;
+                if view==View::Player { if let Some(i) = app.visible.iter().position(|v| *v == id) {
+                    app.cursor = i;}
                 }
             }
         }
@@ -370,6 +395,7 @@ fn playback(console: &Console, ui: &mut Screen, files: Vec<PathBuf>) -> Result<(
                     if paused {
                         p.toggle(console)?;
                     }
+                    if show_player{app.home.view=View::Player;}
                     app.playing = Some(id);
                     app.track = Track::default();
                     let _ = request.send((id, app.files[id].clone()));
@@ -379,8 +405,9 @@ fn playback(console: &Console, ui: &mut Screen, files: Vec<PathBuf>) -> Result<(
                 Err(e) => app.say(&e),
             }
         }
+        if app.playing.is_none() && app.home.view==View::Player{app.home.view=View::Library;}
         if dirty
-            || player.as_ref().is_some_and(|p| !p.paused)
+            || matches!(app.home.view, View::Player|View::Home) && player.as_ref().is_some_and(|p| !p.paused)
                 && last.elapsed() >= Duration::from_millis(40)
         {
             ui.draw(&app, player.as_ref());
@@ -395,6 +422,9 @@ fn playback(console: &Console, ui: &mut Screen, files: Vec<PathBuf>) -> Result<(
 fn smoke(sdl: &Console, ui: &mut Screen, files: &[PathBuf]) -> Result<(), String> {
     assert!(files.len() >= 2);
     let mut app = App::new(files.to_vec());
+    app.home.focus=0;app.activate();assert_eq!(app.visible,[0]);
+    app.home.focus=1;app.activate();assert_eq!(app.visible,[1]);
+    app.browse(0,0);app.home.view=View::Home;app.home.focus=0;
     app.profile = Profile::default();
     app.cursor = 0;
     app.profile.toggle(&files[0], false);
@@ -410,6 +440,9 @@ fn smoke(sdl: &Console, ui: &mut Screen, files: &[PathBuf]) -> Result<(), String
     assert_eq!(app.profile.page(files, 1), [0]);
     assert_eq!(app.profile.page(files, 2), [0, 1]);
     app.profile.resume = None;
+    ui.draw(&app,None);fs::write("home.rgb",&ui.pixels).unwrap();
+    for view in [View::Settings,View::Help,View::Exit]{app.home.view=view;ui.draw(&app,None);}
+    app.home.view=View::Library;
     ui.draw(&app, None);
     sdl.draw(&ui.pixels)?;
     fs::write("library.rgb", &ui.pixels).unwrap();
@@ -443,9 +476,16 @@ fn smoke(sdl: &Console, ui: &mut Screen, files: &[PathBuf]) -> Result<(), String
                     let embedded = Track::load(Path::new("/tmp/embedded.mp3"));
                     assert!(embedded.art.is_some());
                 }
+                app.home.view=View::Player;
                 ui.draw(&app, Some(&p));
                 sdl.draw(&ui.pixels)?;
                 fs::write(format!("player{i}.rgb"), &ui.pixels).unwrap();
+                app.home.view=View::Home;
+                app.home.focus=9;
+                ui.draw(&app,Some(&p));
+                sdl.draw(&ui.pixels)?;
+                fs::write(format!("mini{i}.rgb"),&ui.pixels).unwrap();
+                app.activate();assert_eq!(app.home.view,View::Player);
                 verified = true;
             }
             thread::sleep(Duration::from_millis(8));

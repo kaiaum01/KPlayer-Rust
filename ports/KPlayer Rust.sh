@@ -3,7 +3,7 @@ set -e
 base="$(cd "$(dirname "$0")" && pwd)"
 cd "$base/kplayer-rust"
 exec >log.txt 2>&1
-echo 'K Player Rust 4.0.0 Alpha 2'
+echo 'K Player Rust 4.0.0 Alpha 3'
 uname -sm
 for dir in /opt/system/Tools/PortMaster /opt/tools/PortMaster /storage/.config/PortMaster "$HOME/.config/PortMaster" "$base/PortMaster" /storage/roms/ports/PortMaster /roms/ports/PortMaster /roms2/ports/PortMaster; do
     if [[ -f "$dir/control.txt" ]]; then

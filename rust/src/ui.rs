@@ -8,7 +8,11 @@ const TEXT: Color = [243, 247, 249];
 const MUTED: Color = [158, 173, 181];
 const PANEL: Color = [21, 27, 33];
 const BG: Color = [7, 10, 14];
+#[path="blade.rs"]
+mod blade;
+use crate::home::View;
 pub struct Screen {
+    banners:Vec<Vec<u8>>,
     pub pixels: Vec<u8>,
     font: Font,
     cache: HashMap<(char, u8), (Metrics, Vec<u8>)>,
@@ -22,6 +26,7 @@ impl Screen {
         .map_err(str::to_owned)?;
         Ok(Self {
             pixels: vec![0; FRAME],
+            banners:blade::banners(),
             font,
             cache: HashMap::new(),
         })
@@ -90,14 +95,24 @@ impl Screen {
         }
     }
 
+    pub fn loading(&mut self){
+        self.bar(0,0,640,480,BG);self.text(229,183,30,"K PLAYER",240,GREEN);
+        self.text(216,237,17,"Lendo o cartão...",280,TEXT);
+    }
     pub fn draw(&mut self, a: &App, player: Option<&Player>) {
         self.bar(0, 0, 640, 480, BG);
         self.disc(32, 25, 15, GREEN);
         self.text(25, 12, 18, "K", 19, BG);
         self.text(57, 10, 21, "K PLAYER", 140, TEXT);
         self.text(174, 15, 14, "RUST", 58, GREEN);
-        self.text(468, 15, 14, "4.0.0   /   ALPHA 2", 168, MUTED);
+        self.text(227, 15, 14, "ALPHA 3", 97, MUTED);
+        self.text(377, 15, 14, &a.home.status, 155, MUTED);
+        self.text(556, 13, 16, &a.home.clock, 75, TEXT);
         self.bar(18, 49, 604, 1, [42, 50, 58]);
+        if !matches!(a.home.view,View::Library|View::Player){
+            self.blade(a,player);return;
+        }
+        let player=player.filter(|_|a.home.view==View::Player);
         let name = |i: usize| a.files[i].file_stem().unwrap_or_default().to_string_lossy();
         let (ok, back) = if a.swap { ("A", "B") } else { ("B", "A") };
         if let (Some(p), Some(id)) = (player, a.playing) {
@@ -273,14 +288,14 @@ impl Screen {
                 443,
                 16,
                 &format!(
-                    "{ok}  {}        {back}  Voltar        SELECT  Inverter A/B",
+                    "{ok}  {}        {back}  Início        Y  Parar",
                     if p.paused { "Retomar" } else { "Pausar" }
                 ),
                 610,
                 MUTED,
             );
         } else {
-            for (i, label) in ["Biblioteca", "Favoritos", "Fila"].iter().enumerate() {
+            for (i, label) in [["Biblioteca","Músicas","Vídeos"][a.scope], "Favoritos", "Fila"].iter().enumerate() {
                 let x = 18 + i * 138;
                 let sel = i == a.tab;
                 self.card(x, 65, 127, 38, if sel { GREEN } else { PANEL });
@@ -383,7 +398,7 @@ impl Screen {
                 441,
                 16,
                 &format!(
-                    "{ok}  Tocar      {back}  Sair      X  Favoritar      Y  {} fila",
+                    "{ok}  Tocar      {back}  Início      X  Favoritar      Y  {} fila",
                     if a.tab == 2 { "Tirar da" } else { "Editar" }
                 ),
                 610,

@@ -8,6 +8,10 @@ cp /opt/kp-ffmpeg/ffmpeg "$app/kp-ffmpeg"
 cp /opt/kp-ffmpeg/FFmpeg.txt "$app/licenses/"
 cp tools/ffmpeg.sh "$app/licenses/"
 cp README.md "$app/"
+mkdir -p "$app/art"
+for pair in weather-sun:day weather-night:night banner-music:music banner-video:video; do
+    unzip -p /tmp/kp.zip "kplayer/sprites/${pair%:*}.jpg" > "$app/art/${pair#*:}.jpg"
+done
 for bin in "$app/kp-ffmpeg" rust/target/release/kplayer-rust /opt/kp-sdl/lib/libSDL3.so.0; do
   echo "$bin $(readelf -V "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)"
 done
@@ -33,5 +37,5 @@ for raw in *.rgb; do
   mv "$raw" /tmp/
 done
 cd ..
-zip -qr KPlayer-Rust-v4.0.0-alpha.2-R36S.zip "KPlayer Rust.sh" kplayer-rust
-sha256sum KPlayer-Rust-v4.0.0-alpha.2-R36S.zip > KPlayer-Rust-v4.0.0-alpha.2-R36S.zip.sha256
+zip -qr KPlayer-Rust-v4.0.0-alpha.3-R36S.zip "KPlayer Rust.sh" kplayer-rust
+sha256sum KPlayer-Rust-v4.0.0-alpha.3-R36S.zip > KPlayer-Rust-v4.0.0-alpha.3-R36S.zip.sha256

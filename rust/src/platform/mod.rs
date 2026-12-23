@@ -67,3 +67,5 @@ impl Drop for Console {
         unsafe { kp_close() }
     }
 }
+extern "C" {fn kp_clock_minutes()->i32;}
+pub fn clock_minutes()->usize{unsafe{kp_clock_minutes() as usize}}

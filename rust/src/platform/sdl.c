@@ -120,3 +120,9 @@ int kp_input(void) {
     }
     return 0;
 }
+#include <time.h>
+int kp_clock_minutes(void) {
+    time_t now = time(NULL);
+    struct tm *t = localtime(&now);
+    return t ? t->tm_hour*60 + t->tm_min : 0;
+}
