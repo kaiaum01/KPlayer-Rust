@@ -8,11 +8,11 @@ const TEXT: Color = [243, 247, 249];
 const MUTED: Color = [158, 173, 181];
 const PANEL: Color = [21, 27, 33];
 const BG: Color = [7, 10, 14];
-#[path="blade.rs"]
+#[path = "blade.rs"]
 mod blade;
 use crate::home::View;
 pub struct Screen {
-    banners:Vec<Vec<u8>>,
+    banners: Vec<Vec<u8>>,
     pub pixels: Vec<u8>,
     font: Font,
     cache: HashMap<(char, u8), (Metrics, Vec<u8>)>,
@@ -26,7 +26,7 @@ impl Screen {
         .map_err(str::to_owned)?;
         Ok(Self {
             pixels: vec![0; FRAME],
-            banners:blade::banners(),
+            banners: blade::banners(),
             font,
             cache: HashMap::new(),
         })
@@ -95,9 +95,10 @@ impl Screen {
         }
     }
 
-    pub fn loading(&mut self){
-        self.bar(0,0,640,480,BG);self.text(229,183,30,"K PLAYER",240,GREEN);
-        self.text(216,237,17,"Lendo o cartão...",280,TEXT);
+    pub fn loading(&mut self) {
+        self.bar(0, 0, 640, 480, BG);
+        self.text(229, 183, 30, "K PLAYER", 240, GREEN);
+        self.text(216, 237, 17, "Lendo o cartão...", 280, TEXT);
     }
     pub fn draw(&mut self, a: &App, player: Option<&Player>) {
         self.bar(0, 0, 640, 480, BG);
@@ -109,10 +110,11 @@ impl Screen {
         self.text(377, 15, 14, &a.home.status, 155, MUTED);
         self.text(556, 13, 16, &a.home.clock, 75, TEXT);
         self.bar(18, 49, 604, 1, [42, 50, 58]);
-        if !matches!(a.home.view,View::Library|View::Player){
-            self.blade(a,player);return;
+        if !matches!(a.home.view, View::Library | View::Player) {
+            self.blade(a, player);
+            return;
         }
-        let player=player.filter(|_|a.home.view==View::Player);
+        let player = player.filter(|_| a.home.view == View::Player);
         let name = |i: usize| a.files[i].file_stem().unwrap_or_default().to_string_lossy();
         let (ok, back) = if a.swap { ("A", "B") } else { ("B", "A") };
         if let (Some(p), Some(id)) = (player, a.playing) {
@@ -295,7 +297,14 @@ impl Screen {
                 MUTED,
             );
         } else {
-            for (i, label) in [["Biblioteca","Músicas","Vídeos"][a.scope], "Favoritos", "Fila"].iter().enumerate() {
+            for (i, label) in [
+                ["Biblioteca", "Músicas", "Vídeos"][a.scope],
+                "Favoritos",
+                "Fila",
+            ]
+            .iter()
+            .enumerate()
+            {
                 let x = 18 + i * 138;
                 let sel = i == a.tab;
                 self.card(x, 65, 127, 38, if sel { GREEN } else { PANEL });
@@ -305,7 +314,7 @@ impl Screen {
                 460,
                 74,
                 14,
-                &format!("←  →    {} itens", a.visible.len()),
+                &format!("←  →    {} {}", a.visible.len(),if a.visible.len()==1{"item"}else{"itens"}),
                 158,
                 MUTED,
             );

@@ -126,3 +126,19 @@ int kp_clock_minutes(void) {
     struct tm *t = localtime(&now);
     return t ? t->tm_hour*60 + t->tm_min : 0;
 }
+
+// Only used by --smoke with the dummy video driver.
+int kp_test_size(int width, int height, const void *pixels) {
+    if (!SDL_SetWindowSize(window,width,height)) return 0;
+    SDL_PumpEvents();
+    if (!kp_draw(pixels)) return 0;
+    SDL_FRect bounds;
+    int w, h;
+    if (!SDL_GetRenderOutputSize(render,&w,&h) ||
+        !SDL_GetRenderLogicalPresentationRect(render,&bounds)) return 0;
+    fprintf(stderr,"layout %dx%d: %.0f %.0f %.0f %.0f\n",w,h,bounds.x,bounds.y,bounds.w,bounds.h);
+    return w==width && h==height && bounds.x>=0 && bounds.y>=0 &&
+        bounds.x+bounds.w<=w+1 && bounds.y+bounds.h<=h+1 &&
+        SDL_fabsf(bounds.w*3-bounds.h*4)<=4 &&
+        (bounds.w>=w-1 || bounds.h>=h-1);
+}
