@@ -2,6 +2,14 @@
 
 Player local experimental para R36S ARM64. A Alpha 2 abre a biblioteca, toca MP3 e exibe MP4 com áudio. Esta é uma instalação paralela ao K Player 3.3.0. Não importa dados, não ativa o miniplayer global e não altera o canal estável.
 
+[Execução ARM64 e download da Alpha 2](https://github.com/kaiaum01/KPlayer-Rust/actions/runs/51240141688)
+
+| Biblioteca | Player de música |
+| --- | --- |
+| ![Biblioteca, favoritos e fila](docs/alpha2/library.png) | ![Faixa de demonstração com capa e letra](docs/alpha2/player0.png) |
+
+Capturas geradas com dados de demonstração no Linux ARM64. [Teste de vídeo](docs/alpha2/player1.png).
+
 ## Novidades
 
 Use ←/→ na biblioteca para trocar entre Biblioteca, Favoritos e Fila. X marca ou desmarca um favorito. Y inclui ou remove um item da fila. Para ouvir a fila na ordem escolhida, abra a aba Fila e confirme a primeira faixa.
@@ -29,9 +37,11 @@ Para `Faixa.mp3`, use `Faixa.lrc` com tempos como `[00:12.50]` e uma capa `Faixa
 | START | Retomar ou abrir | Pausar ou retomar |
 | SELECT | Inverter A e B | Inverter A e B |
 | L1 / R1 | Voltar ou avançar 5 itens | Anterior ou próxima |
-| ← / → | — | Voltar ou avançar 10 segundos |
+| X | Favoritar | Favoritar |
+| Y | Adicionar ou remover da fila | — |
+| ← / → | Trocar de aba | Voltar ou avançar 10 segundos |
 
-A inversão fica salva na pasta da Alpha. No teclado, use as setas, Enter, Backspace, Tab, F1 e Q/E. Esc encerra o aplicativo.
+A inversão fica salva na pasta da Alpha. No teclado, use as setas, Enter, Backspace, Tab, F1, X, Y e Q/E. Esc encerra o aplicativo.
 
 ## O que testar
 
