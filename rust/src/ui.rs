@@ -1,6 +1,7 @@
 use crate::{media::Player, platform::FRAME};
 use fontdue::{Font, FontSettings, Metrics};
-use std::{collections::HashMap, path::PathBuf};
+use std::collections::HashMap;
+use super::App;
 type Color = [u8; 3];
 const GREEN: Color = [40, 224, 139];
 const TEXT: Color = [243, 247, 249];
@@ -81,190 +82,96 @@ impl Screen {
             x += m.advance_width.round() as usize;
         }
     }
-    pub fn draw(
-        &mut self,
-        files: &[PathBuf],
-        sel: usize,
-        playing: usize,
-        player: Option<&Player>,
-        msg: &str,
-        swap: bool,
-    ) {
-        self.bar(0, 0, 640, 480, BG);
-        self.disc(32, 28, 15, GREEN);
-        self.text(25, 15, 18, "K", 19, BG);
-        self.text(58, 13, 21, "K PLAYER", 160, TEXT);
-        self.text(173, 18, 14, "RUST", 60, GREEN);
-        self.text(461, 17, 14, "4.0.0   /   ALPHA 1", 167, MUTED);
-        self.bar(18, 54, 604, 1, [42, 50, 58]);
-        let name = |i: usize| files[i].file_stem().unwrap_or_default().to_string_lossy();
-        if let Some(p) = player {
-            self.card(16, 68, 608, 274, PANEL);
-            if let Some(frame) = &p.frame {
-                for (y, row) in frame.chunks_exact(480 * 3).enumerate() {
-                    let i = ((70 + y) * 640 + 80) * 3;
-                    self.pixels[i..i + row.len()].copy_from_slice(row);
-                }
-            } else {
-                self.disc(156, 204, 110, [7, 10, 14]);
-                for i in (45..107).rev().step_by(6) {
-                    self.disc(156, 204, i, [42, 49, 58]);
-                    self.disc(156, 204, i - 1, [9, 13, 18]);
-                }
-                self.disc(156, 204, 37, GREEN);
-                self.text(143, 177, 37, "K", 40, BG);
-                self.text(
-                    296,
-                    108,
-                    14,
-                    if p.paused {
-                        "EM PAUSA"
-                    } else {
-                        "TOCANDO AGORA"
-                    },
-                    282,
-                    GREEN,
-                );
-                self.text(296, 142, 24, &name(playing), 309, TEXT);
-                self.text(
-                    296,
-                    186,
-                    16,
-                    &format!("Faixa {} de {}", playing + 1, files.len()),
-                    290,
-                    MUTED,
-                );
-                let level = if p.paused { 0 } else { p.peak as usize };
-                for i in 0..28 {
-                    let h = 4 + level * 48 / 32768;
-                    self.bar(
-                        296 + i * 10,
-                        280,
-                        7,
-                        if i * 32768 / 28 < level { h / 3 + 3 } else { 3 },
-                        if i * 32768 / 28 < level { GREEN } else { MUTED },
-                    );
-                }
-                self.text(296, 245, 13, "NÍVEL DE ÁUDIO", 270, MUTED);
+
+ pub fn draw(&mut self,a:&App,player:Option<&Player>){
+    self.bar(0,0,640,480,BG);
+    self.disc(32,25,15,GREEN);self.text(25,12,18,"K",19,BG);
+    self.text(57,10,21,"K PLAYER",140,TEXT);
+    self.text(174,15,14,"RUST",58,GREEN);
+    self.text(468,15,14,"4.0.0   /   ALPHA 2",168,MUTED);
+    self.bar(18,49,604,1,[42,50,58]);
+    let name=|i:usize|a.files[i].file_stem().unwrap_or_default().to_string_lossy();
+    let (ok,back)=if a.swap{("A","B")}else{("B","A")};
+    if let (Some(p),Some(id))=(player,a.playing){
+        let time=p.offset*1000+p.ms;
+        let video=p.frame.is_some();
+        if let Some(frame)=&p.frame{
+            for (y,row) in frame.chunks_exact(480*3).enumerate(){
+                let i=((56+y)*640+80)*3;
+                self.pixels[i..i+row.len()].copy_from_slice(row);
             }
-            let t = p.offset + p.ms / 1000;
-            self.text(
-                20,
-                355,
-                21,
-                &format!("{:02}:{:02}", t / 60, t % 60),
-                104,
-                GREEN,
-            );
-            self.text(
-                125,
-                356,
-                19,
-                if p.paused {
-                    "Pausado"
-                } else {
-                    "Em reprodução"
-                },
-                260,
-                TEXT,
-            );
-            self.text(400, 360, 14, "L1 / R1   Trocar faixa", 215, MUTED);
-            self.text(
-                21,
-                395,
-                15,
-                "←  →   10 segundos       START   Pausa / retoma",
-                600,
-                MUTED,
-            );
-        } else {
-            self.text(20, 69, 24, "Biblioteca", 320, TEXT);
-            self.text(
-                468,
-                77,
-                15,
-                &format!("{} arquivos", files.len()),
-                150,
-                GREEN,
-            );
-            if files.is_empty() {
-                self.card(18, 126, 604, 184, PANEL);
-                self.text(40, 153, 20, "Adicione uma música ou vídeo", 540, TEXT);
-                self.text(
-                    40,
-                    200,
-                    16,
-                    "Copie MP3 ou MP4 para a pasta kplayer-rust/midias",
-                    555,
-                    MUTED,
-                );
-                self.text(40, 239, 16, "e abra o K Player Rust novamente.", 550, MUTED);
+        }else{
+            self.card(16,65,608,207+16,PANEL);
+            if let Some(art)=&a.track.art{
+                for (y,row) in art.chunks_exact(208*3).enumerate(){
+                    let d=y.min(207-y);
+                    let edge=if d<10{10-((100-(10-d)*(10-d)) as f32).sqrt() as usize}else{0};
+                    let i=((72+y)*640+24+edge)*3;
+                    self.pixels[i..i+row.len()-6*edge].copy_from_slice(&row[3*edge..row.len()-3*edge]);
+                }
+            }else{
+                for r in (36..100).rev().step_by(5){self.disc(128,175,r,[44,53,59]);self.disc(128,175,r-1,BG);}
+                self.disc(128,175,33,GREEN);self.text(117,153,31,"K",38,BG);
             }
-            for (row, i) in (sel / 5 * 5..files.len()).take(5).enumerate() {
-                let y = 114 + row * 55;
-                let active = i == sel;
-                self.card(18, y, 604, 49, if active { GREEN } else { PANEL });
-                self.text(
-                    32,
-                    y + 13,
-                    15,
-                    &format!("{:02}", i + 1),
-                    47,
-                    if active { BG } else { MUTED },
-                );
-                self.text(
-                    87,
-                    y + 11,
-                    18,
-                    &name(i),
-                    453,
-                    if active { BG } else { TEXT },
-                );
-                self.text(
-                    560,
-                    y + 14,
-                    14,
-                    &files[i]
-                        .extension()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .to_uppercase(),
-                    56,
-                    if active { BG } else { GREEN },
-                );
+            self.text(249,80,13,if p.paused{"EM PAUSA"}else{"TOCANDO AGORA"},184,GREEN);
+            if a.profile.favorites.contains(&a.files[id]){self.text(514,79,14,"♥ Favorita",100,GREEN);}
+            let title=name(id);
+            self.text(249,106,23,if a.track.title.is_empty(){&title}else{&a.track.title},357,TEXT);
+            self.text(249,139,16,if a.track.artist.is_empty(){"Áudio local"}else{&a.track.artist},357,MUTED);
+            self.bar(249,171,352,1,[51,61,70]);
+            let current=a.track.current(time);
+            if a.track.lyrics.is_empty(){
+                self.text(249,193,16,"Letras sincronizadas",349,TEXT);
+                self.text(249,222,14,"Use um .lrc com o nome da faixa.",354,MUTED);
+            }else{
+                if let Some(i)=current{
+                    self.text(249,191,18,&a.track.lyrics[i].1,359,GREEN);
+                }
+                if let Some((_,line))=a.track.lyrics.get(current.map_or(0,|i|i+1)){
+                    self.text(249,226,15,line,359,MUTED);
+                }
             }
-            self.text(
-                21,
-                397,
-                15,
-                if msg.is_empty() {
-                    "↑ ↓   Selecionar       L1 / R1   Mudar página"
-                } else {
-                    msg
-                },
-                600,
-                if msg.is_empty() {
-                    MUTED
-                } else {
-                    [255, 191, 99]
-                },
-            );
+            let n=if p.paused{0.0}else{(p.peak as f32/32768.).sqrt()*46.0};
+            for i in 0..46{self.bar(249+i*7,263,5,5,if (i as f32)<n{GREEN}else{[52,64,72]});}
+            self.text(20,296,13,"A SEGUIR",96,MUTED);
+            let next=if a.order.repeat==1{Some(id)}else{a.order.items.get(a.order.pos+1).copied().or_else(||(a.order.repeat==2).then(||a.order.items[0]))};
+            self.text(117,293,16,&next.map_or_else(||"Fim da lista".into(),|i|name(i).into_owned()),500,TEXT);
         }
-        self.bar(18, 429, 604, 1, [42, 50, 58]);
-        let (yes, no) = if swap { ("A", "B") } else { ("B", "A") };
-        self.text(
-            21,
-            445,
-            16,
-            &format!(
-                "{}   {}       {}   {}       SELECT   Inverter A/B",
-                yes,
-                if player.is_some() { "Pausa" } else { "Tocar" },
-                no,
-                if player.is_some() { "Voltar" } else { "Sair" }
-            ),
-            608,
-            TEXT,
-        );
+        let sec=time/1000;
+        self.text(19,337,22,&format!("{:02}:{:02}",sec/60,sec%60),112,GREEN);
+        self.text(150,342,15,&format!("{} / {}",a.order.pos+1,a.order.items.len()),117,TEXT);
+        self.text(275,342,14,if a.order.mixed{"↑ Aleatório"}else{"↑ Em ordem"},149,if a.order.mixed{GREEN}else{MUTED});
+        self.text(421,342,14,["↓ Repetir: não","↓ Repetir: faixa","↓ Repetir: lista"][a.order.repeat as usize],196,if a.order.repeat>0{GREEN}else{MUTED});
+        self.text(20,389,16,if !a.msg.is_empty(){&a.msg}else if video&&p.paused{"Pausado"}else{"← →  10 s         L1 / R1  Trocar faixa          X  Favoritar"},604,TEXT);
+        self.text(20,443,16,&format!("{ok}  {}        {back}  Voltar        SELECT  Inverter A/B",if p.paused{"Retomar"}else{"Pausar"}),610,MUTED);
+    }else{
+        for (i,label) in ["Biblioteca","Favoritos","Fila"].iter().enumerate(){
+            let x=18+i*138;
+            let sel=i==a.tab;
+            self.card(x,65,127,38,if sel{GREEN}else{PANEL});
+            self.text(x+14,73,16,label,109,if sel{BG}else{TEXT});
+        }
+        self.text(460,74,14,&format!("←  →    {} itens",a.visible.len()),158,MUTED);
+        for (row,&id) in a.visible.iter().skip(a.cursor/5*5).take(5).enumerate(){
+            let y=117+row*51;let active=row==a.cursor%5;
+            let path=&a.files[id];
+            self.card(18,y,604,45,if active{[27,68,54]}else{PANEL});
+            if active {self.bar(22,y+9,4,27,GREEN);}
+            self.text(36,y+12,14,&format!("{:02}",a.cursor/5*5+row+1),49,MUTED);
+            self.text(86,y+9,18,&name(id),371,if active{GREEN}else{TEXT});
+            if a.profile.favorites.contains(path){self.text(468,y+10,17,"♥",28,GREEN);}
+            if a.profile.queue.contains(path){self.text(500,y+12,14,"Fila",42,MUTED);}
+            self.text(560,y+12,14,&path.extension().unwrap_or_default().to_string_lossy().to_uppercase(),55,GREEN);
+        }
+        if a.visible.is_empty(){
+            self.text(26,186,21,["Sem arquivos","Sem favoritos","Fila vazia"][a.tab],560,TEXT);
+            self.text(26,227,16,["Copie MP3 ou MP4 para kplayer-rust/midias e reabra.","Na biblioteca, pressione X para favoritar.","Na biblioteca, pressione Y para adicionar uma faixa."][a.tab],585,MUTED);
+        }
+        let resume=a.profile.resume.as_ref().filter(|(file,t)|*t>0&&a.selection().is_some_and(|i|*file==a.files[i]));
+        let detail=if !a.msg.is_empty(){a.msg.clone()}else if let Some((_,t))=resume{format!("START   Retomar em {:02}:{:02}",t/60,t%60)}else{"L1 / R1   Mudar página        SELECT   Inverter A/B".into()};
+        self.text(21,389,15,&detail,602,if resume.is_some(){GREEN}else{MUTED});
+        self.text(20,441,16,&format!("{ok}  Tocar      {back}  Sair      X  Favoritar      Y  {} fila",if a.tab==2{"Tirar da"}else{"Editar"}),610,TEXT);
     }
+    self.bar(18,427,604,1,[42,50,58]);
+ }
 }

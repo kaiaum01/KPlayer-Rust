@@ -74,7 +74,7 @@ int kp_input(void) {
                 case SDLK_RETURN:return 5; case SDLK_BACKSPACE:return 6;
                 case SDLK_TAB: case SDLK_SPACE:return 7;
                 case SDLK_F1:return 8; case SDLK_Q:return 9; case SDLK_E:return 10;
-                case SDLK_ESCAPE:return 11;
+                case SDLK_ESCAPE:return 11; case SDLK_X:return 12; case SDLK_Y:return 13;
             }
         }
         if (pad && e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.which==id) {
@@ -85,6 +85,8 @@ int kp_input(void) {
                 case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:return 4;
                 case SDL_GAMEPAD_BUTTON_SOUTH:return 5;
                 case SDL_GAMEPAD_BUTTON_EAST:return 6;
+                case SDL_GAMEPAD_BUTTON_NORTH:return 12;
+                case SDL_GAMEPAD_BUTTON_WEST:return 13;
                 case SDL_GAMEPAD_BUTTON_START:return 7;
                 case SDL_GAMEPAD_BUTTON_BACK:return 8;
                 case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:return 9;
@@ -112,7 +114,7 @@ int kp_input(void) {
         if (stick && e.type==SDL_EVENT_JOYSTICK_BUTTON_DOWN && e.jbutton.which==id) {
             switch(e.jbutton.button) {
                 case 0:return 5; case 1:return 6; case 4:return 9; case 5:return 10;
-                case 8:return 8; case 9:return 7;
+                case 2:return 13; case 3:return 12; case 8:return 8; case 9:return 7;
             }
         }
     }

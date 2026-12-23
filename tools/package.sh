@@ -22,13 +22,15 @@ bash -n "out/KPlayer Rust.sh"
 cd "$app"
 export LD_LIBRARY_PATH="$PWD/lib"
 mkdir -p /tmp/fixtures
-ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=440:duration=3' '/tmp/fixtures/01 Horizonte.mp3'
+ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=440:duration=3' -metadata title=Horizonte -metadata artist='K Player • Demonstração' '/tmp/fixtures/01 Horizonte.mp3'
 ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=20' -f lavfi -i 'sine=frequency=660:duration=3' -t 3 -c:v libx264 -c:a aac '/tmp/fixtures/02 Viagem.mp4'
+unzip -p /tmp/kp.zip kplayer/sprites/banner-music.jpg > '/tmp/fixtures/01 Horizonte.jpg'
+printf '%s\n' '[00:00.00]A noite acende as luzes' '[00:01.50]E o som acompanha a viagem' > '/tmp/fixtures/01 Horizonte.lrc'
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 45 ./kplayer-rust --smoke /tmp/fixtures
 for raw in *.rgb; do
   ffmpeg -loglevel error -y -f rawvideo -pixel_format rgb24 -video_size 640x480 -i "$raw" -frames:v 1 "../${raw%.rgb}.png"
   mv "$raw" /tmp/
 done
 cd ..
-zip -qr KPlayer-Rust-v4.0.0-alpha.1-R36S.zip "KPlayer Rust.sh" kplayer-rust
-sha256sum KPlayer-Rust-v4.0.0-alpha.1-R36S.zip > KPlayer-Rust-v4.0.0-alpha.1-R36S.zip.sha256
+zip -qr KPlayer-Rust-v4.0.0-alpha.2-R36S.zip "KPlayer Rust.sh" kplayer-rust
+sha256sum KPlayer-Rust-v4.0.0-alpha.2-R36S.zip > KPlayer-Rust-v4.0.0-alpha.2-R36S.zip.sha256
