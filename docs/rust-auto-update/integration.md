@@ -1,18 +1,17 @@
-# Como integrar o auto-update 100% em Rust no repositório público `kaiaum01/KPlayer-Rust`
+# Como usar o auto-update 100% em Rust no repositório público `kaiaum01/KPlayer-Rust`
 
-Este ambiente web (Node.js) não possui compilador Rust/ARM64. Para ativar no binário nativo do R36S:
+O pacote `.github/workflows/alpha-auto-update.yml` foi preparado para resolver o erro `tools/sdl.sh: No such file or directory` e gerar automaticamente uma edição ARM64 estável com atualizador **100% em Rust** (`kplayer-updater`).
 
-1. Copie `updater.rs` para `rust/src/updater.rs`.
-2. Em `rust/Cargo.toml`, adicione (e rode `cargo build` no runner para atualizar `Cargo.lock`):
-   ```toml
-   ureq = { version = "2", default-features = false, features = ["tls", "json"] }
-   sha2 = "0.10"
-   zip = { version = "2", default-features = false, features = ["deflate"] }
-   ```
-3. Em `rust/src/main.rs`:
-   - Declare `mod updater;`
-   - Dispare `updater::check_manifest(updater::MANIFEST_URL)` em uma `std::thread::spawn` (igual ao `track.rs`) ao abrir o app ou ao acionar **Opções → Verificar atualização**.
-   - Quando retornar `Ok(Some(manifest))`, exiba o aviso no console e, se o usuário confirmar, execute `updater::download_and_install(&manifest, Path::new("."), &cancel, |pct| ...)` e peça para reabrir o app (ou saia retornando código especial para o lançador reiniciar `./kplayer-rust`).
-4. Substitua/adicione `.github/workflows/alpha-auto-update.yml` no repositório **público** `kaiaum01/KPlayer-Rust`. A cada `push` em `main` ou tag `v4.*-alpha.*`, o GitHub Actions publica o novo ZIP, `.sha256` e `alpha-manifest.json` na prerelease `alpha-latest` (separada do K Player em C estável).
+## O que o workflow faz automaticamente
 
-Observação: o auto-update preserva `midias/`, `library-v2.json`, `swap-ab`, `static-banner` e `no-auto-update`. Se um jogo estiver rodando ou não houver Wi-Fi, ele apenas ignora e mantém a versão atual.
+1. Faz checkout com histórico completo (`fetch-depth: 0`).
+2. Se `tools/sdl.sh` ou `rust/Cargo.toml` não estiverem no commit atual (`HEAD`), recupera `rust/`, `tools/` e `ports/` do último commit Rust encontrado no histórico do repositório.
+3. Copia `docs/rust-auto-update/updater.rs` e `docs/rust-auto-update/updater_bin.rs` para `rust/src/` e adiciona `ureq` (`tls`/rustls), `sha2`, `zip` e o binário `kplayer-updater` em `rust/Cargo.toml`.
+4. Compila SDL3 e FFmpeg ARM64, roda `cargo test` e `cargo build --release` (gerando `kplayer-rust` e `kplayer-updater`).
+5. Empacota o ZIP com `tools/package.sh`, adiciona `kplayer-updater` + `version.txt`, insere `./kplayer-updater || true` no lançador `KPlayer Rust.sh` (antes de abrir o player, sem nunca travar a abertura caso esteja offline), recalcula `SHA-256` e publica `alpha-manifest.json` na prerelease `alpha-latest` do repositório público `kaiaum01/KPlayer-Rust`.
+
+## Segurança e dados
+
+- **Preserva** `midias/`, `library-v2.json`, `swap-ab`, `static-banner` e `no-auto-update`.
+- **Não altera** o K Player em C estável (`kaiaum01/KPlayer`).
+- Para desativar o auto-update em um cartão específico, basta criar um arquivo vazio `kplayer-rust/no-auto-update`.

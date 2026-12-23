@@ -10,7 +10,7 @@
 //!
 //! Dependências sugeridas para `rust/Cargo.toml`:
 //! ```toml
-//! ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+//! ureq = { version = "2", default-features = false, features = ["tls"] }
 //! sha2 = "0.10"
 //! zip = { version = "2", default-features = false, features = ["deflate"] }
 //! ```
@@ -30,7 +30,9 @@ use std::{
 };
 use zip::ZipArchive;
 
+#[allow(dead_code)]
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+#[allow(dead_code)]
 pub const REPO: &str = "kaiaum01/KPlayer-Rust";
 pub const MANIFEST_URL: &str =
     "https://github.com/kaiaum01/KPlayer-Rust/releases/download/alpha-latest/alpha-manifest.json";
@@ -55,10 +57,12 @@ pub struct Manifest {
     pub url: String,
     pub sha256: String,
     #[serde(default)]
+    #[allow(dead_code)]
     pub notes: String,
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub enum UpdateEvent {
     Checking,
     UpToDate(String),
@@ -147,6 +151,13 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 pub fn check_manifest(manifest_url: &str) -> Result<Option<Manifest>, String> {
+    check_manifest_against(manifest_url, CURRENT_VERSION)
+}
+
+pub fn check_manifest_against(
+    manifest_url: &str,
+    local_version: &str,
+) -> Result<Option<Manifest>, String> {
     if !is_allowed_https_url(manifest_url) {
         return Err("URL de atualização não permitida".into());
     }
@@ -178,7 +189,7 @@ pub fn check_manifest(manifest_url: &str) -> Result<Option<Manifest>, String> {
     if !is_valid_sha256(&manifest.sha256) {
         return Err("SHA-256 inválido no manifesto".into());
     }
-    if compare_versions(&manifest.version, CURRENT_VERSION) == Ordering::Greater {
+    if compare_versions(&manifest.version, local_version) == Ordering::Greater {
         Ok(Some(manifest))
     } else {
         Ok(None)
