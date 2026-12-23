@@ -2,6 +2,16 @@
 
 O início Console Blade reúne o banner e o miniplayer acima de oito atalhos. A Alpha 3 é um pacote de teste para mídia local no R36S ARM64. O início usa fotos locais e a hora do sistema. Não consulta previsão do tempo ou notícias.
 
+[Build privado da Alpha 3](https://github.com/kaiaum01/KPlayer-Rust/actions/runs/51241460972) · [Build da Alpha 2](https://github.com/kaiaum01/KPlayer-Rust/actions/runs/51240141688)
+
+| Console Blade | Miniplayer com música |
+| --- | --- |
+| ![Atalhos do início](docs/alpha3/home.png) | ![Música no início](docs/alpha3/mini0.png) |
+| **Vídeo no início** | **Capa e letra sincronizada** |
+| ![Vídeo de teste no miniplayer](docs/alpha3/mini1.png) | ![Música de demonstração](docs/alpha3/player0.png) |
+
+Capturas de demonstração do binário ARM64 com drivers simulados. A reprodução em segundo plano funciona dentro do aplicativo. A integração sobre jogos está prevista para outra etapa.
+
 ## Navegação
 
 - Direcional para mover o foco. Suba a partir dos atalhos para chegar ao banner ou miniplayer.

@@ -314,7 +314,15 @@ impl Screen {
                 460,
                 74,
                 14,
-                &format!("←  →    {} {}", a.visible.len(),if a.visible.len()==1{"item"}else{"itens"}),
+                &format!(
+                    "←  →    {} {}",
+                    a.visible.len(),
+                    if a.visible.len() == 1 {
+                        "item"
+                    } else {
+                        "itens"
+                    }
+                ),
                 158,
                 MUTED,
             );

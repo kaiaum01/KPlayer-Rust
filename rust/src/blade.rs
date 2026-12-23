@@ -224,9 +224,21 @@ impl Screen {
             );
         }
         let details = [
-            if h.music==1{"1 faixa".into()}else{format!("{} faixas", h.music)},
-            if h.movies==1{"1 vídeo".into()}else{format!("{} vídeos", h.movies)},
-            if a.profile.favorites.len()==1{"1 salvo".into()}else{format!("{} salvos", a.profile.favorites.len())},
+            if h.music == 1 {
+                "1 faixa".into()
+            } else {
+                format!("{} faixas", h.music)
+            },
+            if h.movies == 1 {
+                "1 vídeo".into()
+            } else {
+                format!("{} vídeos", h.movies)
+            },
+            if a.profile.favorites.len() == 1 {
+                "1 salvo".into()
+            } else {
+                format!("{} salvos", a.profile.favorites.len())
+            },
             format!("{} na fila", a.profile.queue.len()),
             "Todos os itens".into(),
             if p.is_some() {

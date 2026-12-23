@@ -530,8 +530,8 @@ fn smoke(sdl: &Console, ui: &mut Screen, files: &[PathBuf]) -> Result<(), String
     app.profile.resume = None;
     ui.draw(&app, None);
     fs::write("home.rgb", &ui.pixels).unwrap();
-    for (w,h) in [(720,720),(1280,720),(640,480)] {
-        sdl.check_size(w,h,&ui.pixels);
+    for (w, h) in [(720, 720), (1280, 720), (640, 480)] {
+        sdl.check_size(w, h, &ui.pixels);
     }
     for view in [View::Settings, View::Help, View::Exit] {
         app.home.view = view;
