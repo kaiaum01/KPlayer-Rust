@@ -8,7 +8,7 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 image = { version = "=0.24.9", default-features = false, features = ["jpeg", "png"] }
-id3 = { version = "1.16", default-features = false }
+id3 = { version = "1.16", features = ["decode_picture"] }
 fontdue = { version = "=0.9.3", default-features = false, features = ["std"] }
 
 [profile.release]
