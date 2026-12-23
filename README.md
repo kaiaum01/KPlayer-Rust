@@ -2,6 +2,14 @@
 
 Player local experimental para R36S ARM64. A Alpha 1 abre a biblioteca, toca MP3 e exibe MP4 com áudio. Esta é uma instalação paralela ao K Player 3.3.0. Não importa dados, não ativa o miniplayer global e não altera o canal estável.
 
+[Baixar o artefato privado no GitHub Actions](https://github.com/kaiaum01/KPlayer-Rust/actions/runs/51237742225) · [Resultados dos testes](tasks/compatibilidade.md)
+
+| Biblioteca | Reprodução |
+| --- | --- |
+| ![Biblioteca com um MP3 e um MP4](docs/library.png) | ![Tela de música e nível de áudio](docs/player0.png) |
+
+Capturas da execução ARM64 com mídia sintética e drivers simulados. [Ver o teste de vídeo](docs/player1.png).
+
 ## Como instalar
 
 1. Em **Actions → Alpha 1 ARM64**, abra uma execução concluída com sucesso. Baixe o artefato `Alpha1-R36S` e extraia o ZIP de instalação que está dentro dele.
