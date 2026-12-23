@@ -12,6 +12,8 @@ permissions:
 jobs:
   build-and-publish:
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
     steps:
       - name: Checkout com historico completo
         uses: actions/checkout@v4
@@ -20,85 +22,82 @@ jobs:
 
       - name: Garantir fontes Rust, tools e ports
         run: |
-          if [ ! -f tools/sdl.sh ] || [ ! -f rust/Cargo.toml ] || [ ! -d ports ]; then
-            echo "HEAD sem rust/, tools/ ou ports/. Buscando ultimo commit completo no historico..."
-            LAST_RUST_COMMIT=""
-            for c in $(git log --format=%H -- tools/sdl.sh); do
-              if git cat-file -e "${c}:tools/sdl.sh" 2>/dev/null \
-                && git cat-file -e "${c}:tools/ffmpeg.sh" 2>/dev/null \
-                && git cat-file -e "${c}:tools/package.sh" 2>/dev/null \
-                && git cat-file -e "${c}:rust/Cargo.toml" 2>/dev/null \
-                && git cat-file -e "${c}:ports" 2>/dev/null; then
-                LAST_RUST_COMMIT="${c}"
-                break
-              fi
-            done
-            if [ -z "${LAST_RUST_COMMIT}" ]; then
-              echo "ERRO: Nenhum commit com rust/, tools/ e ports/ encontrado no historico."
-              exit 1
-            fi
-            echo "Restaurando rust/, tools/ e ports/ de ${LAST_RUST_COMMIT}"
-            git checkout "${LAST_RUST_COMMIT}" -- rust tools ports
+          set -euo pipefail
+          if [ -f tools/sdl.sh ] && [ -f tools/ffmpeg.sh ] && [ -f tools/package.sh ] && [ -f rust/Cargo.toml ] && [ -d ports ]; then
+            echo "Arquivos Rust/tools/ports ja presentes no HEAD."
+            exit 0
           fi
 
-      - name: Instalar dependencias ARM64 (SDL3 e FFmpeg)
+          echo "HEAD sem estrutura completa. Buscando no historico (git rev-list --all)..."
+          LAST_RUST_COMMIT=""
+          for c in $(git rev-list --all); do
+            if git cat-file -e "${c}:tools/sdl.sh" 2>/dev/null \
+              && git cat-file -e "${c}:tools/ffmpeg.sh" 2>/dev/null \
+              && git cat-file -e "${c}:tools/package.sh" 2>/dev/null \
+              && git cat-file -e "${c}:rust/Cargo.toml" 2>/dev/null \
+              && git cat-file -e "${c}:ports" 2>/dev/null; then
+              LAST_RUST_COMMIT="${c}"
+              break
+            fi
+          done
+
+          if [ -z "${LAST_RUST_COMMIT}" ]; then
+            echo "ERRO: Nenhum commit com tools/sdl.sh, tools/ffmpeg.sh, tools/package.sh, rust/Cargo.toml e ports/ foi encontrado."
+            echo "--- Ultimos 10 commits ---"
+            git log -n 10 --oneline || true
+            echo "--- Conteudo da raiz ---"
+            ls -la
+            exit 1
+          fi
+
+          echo "Restaurando rust/, tools/ e ports/ do commit ${LAST_RUST_COMMIT}"
+          git checkout "${LAST_RUST_COMMIT}" -- rust tools ports
+          ls -la rust tools ports
+
+      - name: Instalar dependencias de sistema e Rust
         run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config cmake ninja-build git curl ca-certificates \
+            zip unzip python3 ffmpeg nasm yasm \
+            libasound2-dev libpulse-dev libdrm-dev libgbm-dev libudev-dev \
+            libwayland-dev libxkbcommon-dev libx11-dev libxext-dev libxrandr-dev
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.88.0
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Compilar SDL3 e FFmpeg
+        run: |
+          set -euo pipefail
           bash tools/sdl.sh
           bash tools/ffmpeg.sh
 
-      - name: Integrar atualizador 100% em Rust (kplayer-updater)
-        run: |
-          cp docs/rust-auto-update/updater.rs rust/src/updater.rs
-          cp docs/rust-auto-update/updater_bin.rs rust/src/updater_bin.rs
-          python3 - <<'PY'
-          from pathlib import Path
-
-          cargo = Path("rust/Cargo.toml")
-          text = cargo.read_text(encoding="utf-8")
-
-          deps = [
-              ('ureq =', 'ureq = { version = "2", default-features = false, features = ["tls"] }'),
-              ('sha2 =', 'sha2 = "0.10"'),
-              ('zip =', 'zip = { version = "2", default-features = false, features = ["deflate"] }'),
-          ]
-          missing = [line for key, line in deps if key not in text]
-          if missing:
-              if "[profile.release]" in text:
-                  text = text.replace("[profile.release]", "\n".join(missing) + "\n\n[profile.release]", 1)
-              else:
-                  text = text.rstrip() + "\n" + "\n".join(missing) + "\n"
-
-          if 'name = "kplayer-updater"' not in text:
-              bin_block = (
-                  '\n[[bin]]\n'
-                  'name = "kplayer-rust"\n'
-                  'path = "src/main.rs"\n'
-                  '\n[[bin]]\n'
-                  'name = "kplayer-updater"\n'
-                  'path = "src/updater_bin.rs"\n'
-              )
-              if "[profile.release]" in text:
-                  text = text.replace("[profile.release]", bin_block.lstrip() + "\n[profile.release]", 1)
-              else:
-                  text = text.rstrip() + "\n" + bin_block
-
-          cargo.write_text(text, encoding="utf-8")
-          PY
-
-      - name: Testar e compilar em Rust (player + kplayer-updater)
+      - name: Testar e compilar K Player Rust (sem alterar Cargo.toml)
         env:
           LD_LIBRARY_PATH: /opt/kp-sdl/lib
         run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
           cd rust
-          cargo test
-          cargo build --release
+          if [ -f Cargo.lock ]; then
+            cargo test --locked
+            cargo build --locked --release
+          else
+            cargo test
+            cargo build --release
+          fi
 
-      - name: Empacotar K Player Rust com kplayer-updater e gerar manifesto
+      - name: Empacotar com update.sh e gerar alpha-manifest.json
         id: pkg
         run: |
+          set -euo pipefail
           bash tools/package.sh
+
           ZIP_PATH="$(ls out/KPlayer-Rust-v*-R36S.zip | head -n 1)"
-          ZIP_NAME="$(basename "$ZIP_PATH")"
+          ZIP_NAME="$(basename "${ZIP_PATH}")"
           BASE_VER="$(grep '^version' rust/Cargo.toml | head -n 1 | cut -d'"' -f2)"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
@@ -106,21 +105,117 @@ jobs:
             VERSION="${BASE_VER}.${GITHUB_RUN_NUMBER}"
           fi
 
-          cp rust/target/release/kplayer-updater out/kplayer-rust/kplayer-updater
-          chmod +x out/kplayer-rust/kplayer-updater
           printf '%s\n' "${VERSION}" > out/kplayer-rust/version.txt
+
+          cat > out/kplayer-rust/update.sh <<'UPD'
+          #!/bin/bash
+          set -u
+          APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+          PORTS_DIR="$(cd "${APP_DIR}/.." && pwd)"
+          VERSION_FILE="${APP_DIR}/version.txt"
+          MANIFEST_URL="${KP_RUST_MANIFEST_URL:-https://github.com/kaiaum01/KPlayer-Rust/releases/download/alpha-latest/alpha-manifest.json}"
+          TMP_DIR="/tmp/kp-rust-upd.$$"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+
+          [ -f "${APP_DIR}/no-auto-update" ] && exit 0
+          for cmd in curl sha256sum unzip python3; do
+            command -v "$cmd" >/dev/null 2>&1 || exit 0
+          done
+
+          mkdir -p "${TMP_DIR}"
+          LOCAL_VER="$(cat "${VERSION_FILE}" 2>/dev/null || echo '0.0.0')"
+          curl -fsSL --connect-timeout 3 --max-time 8 "${MANIFEST_URL}" -o "${TMP_DIR}/manifest.json" || exit 0
+
+          read -r REMOTE_VER ZIP_URL EXPECTED_SHA < <(python3 - "${LOCAL_VER}" "${TMP_DIR}/manifest.json" <<'PY'
+          import json, re, sys
+          from urllib.parse import urlparse
+
+          def parse(v):
+              m = re.match(r'^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?', v.strip())
+              if not m:
+                  return None
+              return tuple(int(m.group(i)) for i in (1, 2, 3)), (m.group(4).split('.') if m.group(4) else [])
+
+          def newer(remote, local):
+              pr, pl = parse(remote), parse(local)
+              if not pr or not pl:
+                  return False
+              if pr[0] != pl[0]:
+                  return pr[0] > pl[0]
+              if not pr[1] and pl[1]:
+                  return True
+              if pr[1] and not pl[1]:
+                  return False
+              for a, b in zip(pr[1], pl[1]):
+                  if a == b:
+                      continue
+                  if a.isdigit() and b.isdigit():
+                      return int(a) > int(b)
+                  if a.isdigit() != b.isdigit():
+                      return not a.isdigit()
+                  return a > b
+              return len(pr[1]) > len(pl[1])
+
+          local_ver, path = sys.argv[1], sys.argv[2]
+          data = json.load(open(path, 'r', encoding='utf-8'))
+          ver = str(data.get('version', '')).strip()
+          url = str(data.get('url', '')).strip()
+          sha = str(data.get('sha256', '')).strip().lower()
+          if not newer(ver, local_ver):
+              sys.exit(0)
+          if urlparse(url).scheme != 'https' or not re.fullmatch(r'[a-f0-9]{64}', sha):
+              sys.exit(0)
+          print(ver, url, sha)
+          PY
+          )
+
+          [ -z "${REMOTE_VER:-}" ] && exit 0
+          echo "[update] Baixando ${REMOTE_VER}..."
+          curl -fsSL --connect-timeout 5 --max-time 120 "${ZIP_URL}" -o "${TMP_DIR}/update.zip" || exit 0
+          ACTUAL_SHA="$(sha256sum "${TMP_DIR}/update.zip" | awk '{print $1}')"
+          if [ "${ACTUAL_SHA}" != "${EXPECTED_SHA}" ]; then
+            echo "[update] SHA-256 invalido. Abortando."
+            exit 0
+          fi
+          unzip -q "${TMP_DIR}/update.zip" -d "${TMP_DIR}/ext" || exit 0
+          NEW_DIR="${TMP_DIR}/ext/kplayer-rust"
+          NEW_SH="${TMP_DIR}/ext/KPlayer Rust.sh"
+          if [ ! -f "${NEW_DIR}/kplayer-rust" ] || [ ! -f "${NEW_SH}" ]; then
+            exit 0
+          fi
+
+          mkdir -p "${APP_DIR}/.backup"
+          [ -f "${APP_DIR}/kplayer-rust" ] && cp -p "${APP_DIR}/kplayer-rust" "${APP_DIR}/.backup/"
+          [ -f "${PORTS_DIR}/KPlayer Rust.sh" ] && cp -p "${PORTS_DIR}/KPlayer Rust.sh" "${APP_DIR}/.backup/"
+
+          cp -f "${NEW_DIR}/kplayer-rust" "${APP_DIR}/kplayer-rust.new" && chmod +x "${APP_DIR}/kplayer-rust.new"
+          mv -f "${APP_DIR}/kplayer-rust.new" "${APP_DIR}/kplayer-rust"
+          for item in kp-ffmpeg Interface.ttf lib art licenses update.sh; do
+            if [ -e "${NEW_DIR}/${item}" ]; then
+              rm -rf "${APP_DIR}/${item}.new"
+              cp -rf "${NEW_DIR}/${item}" "${APP_DIR}/${item}.new"
+              rm -rf "${APP_DIR}/${item}"
+              mv "${APP_DIR}/${item}.new" "${APP_DIR}/${item}"
+            fi
+          done
+          chmod +x "${APP_DIR}/update.sh" "${APP_DIR}/kp-ffmpeg" 2>/dev/null || true
+          cp -f "${NEW_SH}" "${PORTS_DIR}/KPlayer Rust.sh.new" && chmod +x "${PORTS_DIR}/KPlayer Rust.sh.new"
+          mv -f "${PORTS_DIR}/KPlayer Rust.sh.new" "${PORTS_DIR}/KPlayer Rust.sh"
+          printf '%s\n' "${REMOTE_VER}" > "${VERSION_FILE}"
+          echo "[update] Atualizado para ${REMOTE_VER}."
+          UPD
+          chmod +x out/kplayer-rust/update.sh
+          bash -n out/kplayer-rust/update.sh
 
           python3 - <<'PY'
           from pathlib import Path
-
           launcher = Path("out/KPlayer Rust.sh")
           text = launcher.read_text(encoding="utf-8")
-          hook = '_KP_UPD="$(dirname "$0")/kplayer-rust/kplayer-updater"; if [ -x "$_KP_UPD" ]; then "$_KP_UPD" >> "$(dirname "$0")/kplayer-rust/log.txt" 2>&1 || true; fi'
-          if "kplayer-updater" not in text:
-              lines = text.splitlines(True)
+          hook = '_KP_UPD="$(dirname "$0")/kplayer-rust/update.sh"; if [ -x "$_KP_UPD" ]; then "$_KP_UPD" >> "$(dirname "$0")/kplayer-rust/log.txt" 2>&1 || true; fi'
+          if "kplayer-rust/update.sh" not in text:
               out = []
               inserted = False
-              for line in lines:
+              for line in text.splitlines(True):
                   if not inserted and "kplayer-rust" in line and ("./" in line or "exec " in line) and not line.lstrip().startswith("#"):
                       out.append(hook + "\n")
                       inserted = True
@@ -142,15 +237,13 @@ jobs:
             "version": "${VERSION}",
             "url": "${URL}",
             "sha256": "${SHA256}",
-            "notes": "K Player Rust ${VERSION} (${GITHUB_SHA::7}) com kplayer-updater em Rust puro."
+            "notes": "K Player Rust ${VERSION} (${GITHUB_SHA::7}) com auto-update seguro."
           }
           EOF
 
           echo "zip=out/${ZIP_NAME}" >> "$GITHUB_OUTPUT"
           echo "sha=out/${ZIP_NAME}.sha256" >> "$GITHUB_OUTPUT"
 
-      # Publica sempre na prerelease movel `alpha-latest` do repositorio publico
-      # kaiaum01/KPlayer-Rust (nao altera o K Player em C estavel).
       - name: Publicar release Alpha automatica
         uses: softprops/action-gh-release@v2
         with:
