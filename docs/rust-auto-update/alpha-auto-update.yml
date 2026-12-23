@@ -1,0 +1,69 @@
+name: Alpha Auto-Update ARM64
+
+on:
+  push:
+    branches: [main]
+    tags: ['v4.*-alpha.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependencias ARM64
+        run: |
+          bash tools/sdl.sh
+          bash tools/ffmpeg.sh
+
+      - name: Testar e compilar em Rust
+        env:
+          LD_LIBRARY_PATH: /opt/kp-sdl/lib
+        run: |
+          cd rust
+          cargo fmt --check
+          cargo test --locked
+          cargo build --locked --release
+
+      - name: Empacotar ZIP e gerar alpha-manifest.json
+        id: pkg
+        run: |
+          bash tools/package.sh
+          ZIP_PATH="$(ls out/KPlayer-Rust-v*-R36S.zip | head -n 1)"
+          ZIP_NAME="$(basename "$ZIP_PATH")"
+          BASE_VER="$(grep '^version' rust/Cargo.toml | head -n 1 | cut -d'"' -f2)"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${BASE_VER}.${GITHUB_RUN_NUMBER}"
+          fi
+          SHA256="$(sha256sum "$ZIP_PATH" | awk '{print $1}')"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/alpha-latest/${ZIP_NAME}"
+          cat > out/alpha-manifest.json <<EOF
+          {
+            "version": "${VERSION}",
+            "url": "${URL}",
+            "sha256": "${SHA256}",
+            "notes": "Build ARM64 ${GITHUB_SHA::7} publicado automaticamente."
+          }
+          EOF
+          echo "zip=${ZIP_PATH}" >> "$GITHUB_OUTPUT"
+          echo "sha=${ZIP_PATH}.sha256" >> "$GITHUB_OUTPUT"
+
+      # Publica sempre na prerelease movel `alpha-latest` do repositorio publico
+      # kaiaum01/KPlayer-Rust (nao altera o K Player em C estavel).
+      - name: Publicar release Alpha automatica
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: alpha-latest
+          name: K Player Rust Alpha (latest)
+          prerelease: true
+          make_latest: false
+          files: |
+            ${{ steps.pkg.outputs.zip }}
+            ${{ steps.pkg.outputs.sha }}
+            out/alpha-manifest.json

@@ -1,0 +1,6 @@
+{
+  "name": "K Player Rust · 4.0.0 Alpha 3",
+  "description": "Versão web do reprodutor Console Blade K Player Rust (4.0.0 Alpha 3) para mídia local MP3/MP4, capas ID3v2, letras LRC sincronizadas, favoritos, fila e miniplayer.",
+  "requestFramePermissions": [],
+  "capabilities": []
+}
