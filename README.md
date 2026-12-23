@@ -70,4 +70,4 @@ O primeiro alvo de vídeo é MP4 H.264 com AAC. Vídeos sem faixa de áudio, str
 
 O fluxo [Alpha 3 ARM64](.github/workflows/alpha.yml) descreve a instalação de dependências em Linux ARM64, a compilação da SDL3, os testes e o empacotamento. Para compilar no mesmo ambiente, use `bash tools/sdl.sh` e `bash tools/ffmpeg.sh`, entre em `rust/` e execute `cargo test` e `cargo build --release`. Na raiz, rode `bash tools/package.sh`. Defina `LD_LIBRARY_PATH=/opt/kp-sdl/lib` para os testes. O fluxo não publica releases nem altera o K Player em C.
 
-[Plano de migração](tasks/plan.md) · [Tarefas](tasks/todo.md) · [Versão estável](https://github.com/kaiaum01/KPlayer)
+[Guia para agentes de desenvolvimento](AGENTS.md) · [Plano de migração](tasks/plan.md) · [Tarefas](tasks/todo.md) · [Versão estável](https://github.com/kaiaum01/KPlayer)
