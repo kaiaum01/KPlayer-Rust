@@ -26,6 +26,7 @@ ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=440:duration=3' -metadata 
 ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=20' -f lavfi -i 'sine=frequency=660:duration=3' -t 3 -c:v libx264 -c:a aac '/tmp/fixtures/02 Viagem.mp4'
 unzip -p /tmp/kp.zip kplayer/sprites/banner-music.jpg > '/tmp/fixtures/01 Horizonte.jpg'
 printf '%s\n' '[00:00.00]A noite acende as luzes' '[00:01.50]E o som acompanha a viagem' > '/tmp/fixtures/01 Horizonte.lrc'
+ffmpeg -loglevel error -y -i '/tmp/fixtures/01 Horizonte.mp3' -i '/tmp/fixtures/01 Horizonte.jpg' -map 0:a -map 1:v -c copy -id3v2_version 3 -disposition:v attached_pic /tmp/embedded.mp3
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 45 ./kplayer-rust --smoke /tmp/fixtures
 for raw in *.rgb; do
   ffmpeg -loglevel error -y -f rawvideo -pixel_format rgb24 -video_size 640x480 -i "$raw" -frames:v 1 "../${raw%.rgb}.png"

@@ -52,8 +52,8 @@ jobs:
         run: |
           cd rust
           cargo fmt
-          cargo test
-          cargo build --release
+          cargo test --locked
+          cargo build --locked --release
           ldd target/release/kplayer-rust
           cd ..
           bash tools/package.sh
