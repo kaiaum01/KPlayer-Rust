@@ -20,11 +20,21 @@ jobs:
 
       - name: Garantir fontes Rust, tools e ports
         run: |
-          if [ ! -f tools/sdl.sh ] || [ ! -f rust/Cargo.toml ]; then
-            echo "HEAD sem rust/ ou tools/. Buscando ultimo commit Rust no historico..."
-            LAST_RUST_COMMIT="$(git log -n 1 --format=%H -- rust/Cargo.toml tools/sdl.sh)"
+          if [ ! -f tools/sdl.sh ] || [ ! -f rust/Cargo.toml ] || [ ! -d ports ]; then
+            echo "HEAD sem rust/, tools/ ou ports/. Buscando ultimo commit completo no historico..."
+            LAST_RUST_COMMIT=""
+            for c in $(git log --format=%H -- tools/sdl.sh); do
+              if git cat-file -e "${c}:tools/sdl.sh" 2>/dev/null \
+                && git cat-file -e "${c}:tools/ffmpeg.sh" 2>/dev/null \
+                && git cat-file -e "${c}:tools/package.sh" 2>/dev/null \
+                && git cat-file -e "${c}:rust/Cargo.toml" 2>/dev/null \
+                && git cat-file -e "${c}:ports" 2>/dev/null; then
+                LAST_RUST_COMMIT="${c}"
+                break
+              fi
+            done
             if [ -z "${LAST_RUST_COMMIT}" ]; then
-              echo "ERRO: Nenhum commit com rust/Cargo.toml e tools/sdl.sh encontrado."
+              echo "ERRO: Nenhum commit com rust/, tools/ e ports/ encontrado no historico."
               exit 1
             fi
             echo "Restaurando rust/, tools/ e ports/ de ${LAST_RUST_COMMIT}"
